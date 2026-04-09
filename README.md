@@ -114,6 +114,7 @@
 
 <script>
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+const SCRIPT_URL = https://script.google.com/macros/s/AKfycbwgcZb92tW7du9l5Uw6uEVLkyVe5hCe0H8v9g85hTXaSbWPAHswZCIrjMpq7x5TCFO18A/exec;
 
 let trials = [];
 let currentTrial = 0;
@@ -214,7 +215,29 @@ function endExperiment() {
     document.getElementById("experiment").classList.add("hidden");
     document.getElementById("end").classList.remove("hidden");
 
-    console.log("Resultados:", responses);
+    const age = document.getElementById("age").value;
+    const music = document.getElementById("music").value;
+
+    const dataToSend = responses.map(r => ({
+        age: age,
+        music: music,
+        type: r.trial.type,
+        freq: r.trial.freq,
+        db: r.trial.db,
+        answer: r.answer
+    }));
+
+    fetch(SCRIPT_URL, {
+        method: "POST",
+        body: JSON.stringify(dataToSend),
+        headers: {
+            "Content-Type": "application/json"
+        }
+    })
+    .then(res => res.json())
+    .then(data => console.log("Guardado:", data))
+    .catch(err => console.error("Error:", err));
+}
 }
 </script>
 
