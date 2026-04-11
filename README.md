@@ -114,13 +114,13 @@
 
 <script>
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-const SCRIPT_URL = https://script.google.com/macros/s/AKfycbwgcZb92tW7du9l5Uw6uEVLkyVe5hCe0H8v9g85hTXaSbWPAHswZCIrjMpq7x5TCFO18A/exec;
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxot66M0UjDMI0mXczAVTULGxUhscL95_CJ66X0boK54PfmYM3ZpMK_sdHxEL-O4UYMsA/exec";
 
 let trials = [];
 let currentTrial = 0;
 let responses = [];
 
-const baseAmplitude = 0.2;
+const baseAmplitude = 0.4;
 
 function dbToGain(db) {
     return Math.pow(10, db / 20);
@@ -131,24 +131,45 @@ function createTrials() {
     const types = ["sine", "sawtooth"];
     let variations = [1,2,3,4,5];
 
+    function createTrials() {
+    const freqs = [100, 500, 2000];
+    const types = ["sine", "sawtooth"];
+
     let trialList = [];
 
     types.forEach(type => {
+
+        // Crear 15 intervalos únicos por tipo de onda
+        let magnitudes = [1,2,3,4,5];
+        let steps = [];
+
+        // 5 valores × 3 frecuencias = 15
+        magnitudes.forEach(m => {
+            steps.push(m, m, m);
+        });
+
+        // Mitad ascendente, mitad descendente
+        let half = Math.floor(steps.length / 2);
+        let signed = steps.map((m, i) => i < half ? m : -m);
+
+        // Mezclar para evitar patrones
+        signed.sort(() => Math.random() - 0.5);
+
+        let index = 0;
+
         freqs.forEach(freq => {
-            let shuffledVar = [...variations].sort(() => Math.random() - 0.5);
-
-            shuffledVar.forEach(db => {
-                let direction = Math.random() < 0.5 ? -1 : 1;
-
+            for (let i = 0; i < 5; i++) {
                 trialList.push({
                     type,
                     freq,
-                    db: db * direction
+                    db: signed[index++]
                 });
-            });
+            }
         });
+
     });
 
+    // Mezcla global de todas las pruebas
     return trialList.sort(() => Math.random() - 0.5);
 }
 
@@ -218,13 +239,27 @@ function endExperiment() {
     const age = document.getElementById("age").value;
     const music = document.getElementById("music").value;
 
-    const dataToSend = responses.map(r => ({
-        age: age,
-        music: music,
+    const payload = {
+    edad: age,
+    musica: music,
+    results: responses.map(r => ({
         type: r.trial.type,
         freq: r.trial.freq,
-        db: r.trial.db,
-        answer: r.answer
+        step: r.trial.db,
+        choice: r.answer,
+        correct:
+            (r.trial.db > 0 && r.answer === 2) ||
+            (r.trial.db < 0 && r.answer === 1)
+    }))
+};
+
+fetch(SCRIPT_URL, {
+    method: "POST",
+    body: JSON.stringify(payload),
+    headers: {
+        "Content-Type": "application/json"
+    }
+});
     }));
 
     fetch(SCRIPT_URL, {
@@ -238,7 +273,7 @@ function endExperiment() {
     .then(data => console.log("Guardado:", data))
     .catch(err => console.error("Error:", err));
 }
-}
+
 </script>
 
 </body>
