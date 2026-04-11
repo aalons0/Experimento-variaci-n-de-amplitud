@@ -279,4 +279,3 @@ fetch(SCRIPT_URL, {
 
 </body>
 </html>
-}
