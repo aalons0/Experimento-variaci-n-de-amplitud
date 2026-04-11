@@ -224,6 +224,7 @@ function nextTrial() {
 }
 
 function startExperiment() {
+    audioCtx.resume(); //
     trials = createTrials();
 
     document.getElementById("intro").classList.add("hidden");
@@ -278,3 +279,4 @@ fetch(SCRIPT_URL, {
 
 </body>
 </html>
+}
