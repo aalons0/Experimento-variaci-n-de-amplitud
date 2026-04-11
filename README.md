@@ -129,30 +129,21 @@ function dbToGain(db) {
 function createTrials() {
     const freqs = [100, 500, 2000];
     const types = ["sine", "sawtooth"];
-    let variations = [1,2,3,4,5];
-
-    function createTrials() {
-    const freqs = [100, 500, 2000];
-    const types = ["sine", "sawtooth"];
 
     let trialList = [];
 
     types.forEach(type => {
 
-        // Crear 15 intervalos únicos por tipo de onda
         let magnitudes = [1,2,3,4,5];
         let steps = [];
 
-        // 5 valores × 3 frecuencias = 15
         magnitudes.forEach(m => {
             steps.push(m, m, m);
         });
 
-        // Mitad ascendente, mitad descendente
         let half = Math.floor(steps.length / 2);
         let signed = steps.map((m, i) => i < half ? m : -m);
 
-        // Mezclar para evitar patrones
         signed.sort(() => Math.random() - 0.5);
 
         let index = 0;
@@ -169,7 +160,6 @@ function createTrials() {
 
     });
 
-    // Mezcla global de todas las pruebas
     return trialList.sort(() => Math.random() - 0.5);
 }
 
@@ -270,9 +260,7 @@ fetch(SCRIPT_URL, {
             "Content-Type": "application/json"
         }
     })
-    .then(res => res.json())
-    .then(data => console.log("Guardado:", data))
-    .catch(err => console.error("Error:", err));
+
 }
 
 </script>
