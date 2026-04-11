@@ -2,268 +2,151 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Experimento de Percepción Auditiva</title>
 <style>
-    body {
-        margin: 0;
-        font-family: Arial, sans-serif;
-        background: #0f1115;
-        color: #fff;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        height: 100vh;
-    }
-
-    .container {
-        background: #1a1d24;
-        padding: 30px;
-        border-radius: 20px;
-        width: 500px;
-        box-shadow: 0 0 20px rgba(0,0,0,0.5);
-    }
-
-    h1 {
-        text-align: center;
-    }
-
-    p {
-        line-height: 1.5;
-    }
-
-    button {
-        background: #3a86ff;
-        border: none;
-        padding: 12px 20px;
-        border-radius: 12px;
-        color: white;
-        cursor: pointer;
-        margin-top: 10px;
-        width: 100%;
-    }
-
-    button:hover {
-        background: #265ecf;
-    }
-
-    .options button {
-        margin-top: 10px;
-    }
-
-    input, select {
-        width: 100%;
-        padding: 10px;
-        border-radius: 10px;
-        border: none;
-        margin-top: 10px;
-        background: #2a2f3a;
-        color: white;
-    }
-
-    .hidden {
-        display: none;
-    }
+:root{
+  --bg:#0f1115;
+  --card:#171a21;
+  --text:#e8ecf1;
+  --muted:#aab2bf;
+  --accent:#6ee7b7;
+  --accent-2:#60a5fa;
+  --border:#242938;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; font-family: Helvetica, Arial, sans-serif; background:var(--bg); color:var(--text);
+  display:flex; justify-content:center; padding:24px;
+}
+.container{width:100%; max-width:720px}
+.card{background:var(--card); border-radius:16px; padding:22px; margin-top:18px}
+.hidden{display:none}
+.row{display:flex; gap:10px; justify-content:center}
+button{padding:12px 18px; border-radius:999px; cursor:pointer}
+button.primary{background:linear-gradient(135deg, var(--accent), var(--accent-2)); border:none}
 </style>
 </head>
 <body>
-
 <div class="container">
+<h1>Experimento de Percepción Auditiva</h1>
 
-    <div id="intro">
-        <h1>Experimento Auditivo</h1>
-        <p>
-        Escucharás pares de sonidos. Primero oirás un sonido base, luego otro con posible variación de volumen.
-        </p>
-        <p>
-        Tu tarea es indicar cuál suena más fuerte.
-        </p>
+<div id="intro" class="card">
+  <label>Edad<input type="number" id="edad"></label>
+  <label>Conocimientos musicales
+    <select id="musica">
+      <option value="ninguno">Sin conocimientos</option>
+      <option value="basico">Básico</option>
+      <option value="medio">Medio</option>
+      <option value="superior">Superior</option>
+    </select>
+  </label>
+  <button class="primary" onclick="goCalibration()">Continuar</button>
+</div>
 
-        <label>Edad:</label>
-        <input type="number" id="age">
+<div id="calibration" class="card hidden">
+  <button onclick="playCalibration()">Probar sonido</button>
+  <button class="primary" onclick="startExperiment()">Comenzar</button>
+</div>
 
-        <label>Conocimientos musicales:</label>
-        <select id="music">
-            <option>Sin conocimientos</option>
-            <option>Conocimientos básicos</option>
-            <option>Estudios medios</option>
-            <option>Estudios superiores</option>
-        </select>
-
-        <button onclick="startExperiment()">Comenzar</button>
-    </div>
-
-    <div id="experiment" class="hidden">
-        <h1 id="trialTitle"></h1>
-        <p>Escucha atentamente:</p>
-
-        <button onclick="playTrial()">▶ Reproducir sonidos</button>
-
-        <div class="options hidden" id="options">
-            <p>¿Cuándo suena más fuerte el sonido?</p>
-            <button onclick="answer(1)">Primer sonido</button>
-            <button onclick="answer(2)">Segundo sonido</button>
-        </div>
-    </div>
-
-    <div id="end" class="hidden">
-        <h1>Gracias</h1>
-        <p>El experimento ha finalizado.</p>
-    </div>
-
+<div id="experiment" class="card hidden">
+  <div id="status"></div>
+  <button onclick="playTrial()">Reproducir</button>
+  <div id="question" class="hidden">
+    <button onclick="answer(1)">Primero</button>
+    <button onclick="answer(2)">Segundo</button>
+    <button onclick="answer(0)">Iguales</button>
+  </div>
+</div>
 </div>
 
 <script>
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxot66M0UjDMI0mXczAVTULGxUhscL95_CJ66X0boK54PfmYM3ZpMK_sdHxEL-O4UYMsA/exec";
-
+const freqs = [100, 500, 2000];
+const types = ["sine", "sawtooth"];
 let trials = [];
 let currentTrial = 0;
-let responses = [];
 
-const baseAmplitude = 0.4;
+function generateTrials() {
+  trials = [];
 
-function dbToGain(db) {
-    return Math.pow(10, db / 20);
-}
+  types.forEach(type => {
+    const magnitudes = [5,10,15,20,25]; // ahora intervalos de 5 dB
+    let steps = [];
 
-function createTrials() {
-    const freqs = [100, 500, 2000];
-    const types = ["sine", "sawtooth"];
+    magnitudes.forEach(m => { steps.push(m, m, m); });
 
-    let trialList = [];
+    let half = Math.floor(steps.length/2);
+    let signed = steps.map((m,i)=> i<half?m:-m);
+    signed.sort(()=>Math.random()-0.5);
 
-    types.forEach(type => {
-
-        let magnitudes = [1,2,3,4,5];
-        let steps = [];
-
-        magnitudes.forEach(m => {
-            steps.push(m, m, m);
-        });
-
-        let half = Math.floor(steps.length / 2);
-        let signed = steps.map((m, i) => i < half ? m : -m);
-
-        signed.sort(() => Math.random() - 0.5);
-
-        let index = 0;
-
-        freqs.forEach(freq => {
-            for (let i = 0; i < 5; i++) {
-                trialList.push({
-                    type,
-                    freq,
-                    db: signed[index++]
-                });
-            }
-        });
-
+    let idx = 0;
+    freqs.forEach(freq => {
+      for(let i=0;i<5;i++){
+        trials.push({type:type,freq:freq,step:signed[idx++]});
+      }
     });
+  });
 
-    return trialList.sort(() => Math.random() - 0.5);
+  trials.sort(() => Math.random()-0.5);
 }
 
-function playTone(freq, type, gainValue, startTime) {
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
+function dbToGain(db){return Math.pow(10, db/20);}
 
-    osc.type = type;
-    osc.frequency.value = freq;
-    gain.gain.value = gainValue;
+function playTone(freq,type,gainValue,startTime){
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
 
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
+  gain.gain.setValueAtTime(0, startTime);
+  gain.gain.linearRampToValueAtTime(gainValue, startTime+0.05);
+  gain.gain.setValueAtTime(gainValue, startTime+0.95);
+  gain.gain.linearRampToValueAtTime(0, startTime+1);
 
-    osc.start(startTime);
-    osc.stop(startTime + 1);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(startTime);
+  osc.stop(startTime+1);
 }
 
-function playTrial() {
-    const trial = trials[currentTrial];
-    const now = audioCtx.currentTime;
-
-    // sonido base
-    playTone(trial.freq, trial.type, baseAmplitude, now);
-
-    // sonido modificado
-    const modifiedGain = baseAmplitude * dbToGain(trial.db);
-    playTone(trial.freq, trial.type, modifiedGain, now + 1.5);
-
-    document.getElementById("options").classList.remove("hidden");
+function playCalibration(){
+  playTone(500,"sine",dbToGain(-10),audioCtx.currentTime);
 }
 
-function answer(choice) {
-    responses.push({
-        trial: trials[currentTrial],
-        answer: choice
-    });
+function playTrial(){
+  const t = trials[currentTrial];
+  const baseDb = -10;
+  const baseGain = dbToGain(baseDb);
+  const alteredGain = dbToGain(baseDb + t.step);
 
-    currentTrial++;
+  const now = audioCtx.currentTime;
 
-    if (currentTrial >= trials.length) {
-        endExperiment();
-    } else {
-        nextTrial();
-    }
+  playTone(t.freq, t.type, baseGain, now);
+  playTone(t.freq, t.type, alteredGain, now+1.5);
+
+  if(t.step>0) t.correct=2;
+  else if(t.step<0) t.correct=1;
+  else t.correct=0;
+
+  document.getElementById("question").classList.remove("hidden");
 }
 
-function nextTrial() {
-    document.getElementById("options").classList.add("hidden");
-    document.getElementById("trialTitle").innerText =
-        `Prueba ${currentTrial + 1} de ${trials.length}`;
+function answer(c){
+  currentTrial++;
+  document.getElementById("question").classList.add("hidden");
+  if(currentTrial>=trials.length){alert("Fin del experimento");}
 }
 
-function startExperiment() {
-    audioCtx.resume(); //
-    trials = createTrials();
-
-    document.getElementById("intro").classList.add("hidden");
-    document.getElementById("experiment").classList.remove("hidden");
-
-    nextTrial();
+function goCalibration(){
+  document.getElementById("intro").classList.add("hidden");
+  document.getElementById("calibration").classList.remove("hidden");
 }
 
-function endExperiment() {
-    document.getElementById("experiment").classList.add("hidden");
-    document.getElementById("end").classList.remove("hidden");
-
-    const age = document.getElementById("age").value;
-    const music = document.getElementById("music").value;
-
-    const payload = {
-    edad: age,
-    musica: music,
-    results: responses.map(r => ({
-        type: r.trial.type,
-        freq: r.trial.freq,
-        step: r.trial.db,
-        choice: r.answer,
-        correct:
-            (r.trial.db > 0 && r.answer === 2) ||
-            (r.trial.db < 0 && r.answer === 1)
-    }))
-};
-
-fetch(SCRIPT_URL, {
-    method: "POST",
-    body: JSON.stringify(payload),
-    headers: {
-        "Content-Type": "application/json"
-    }
-});
-    }));
-
-    fetch(SCRIPT_URL, {
-        method: "POST",
-        body: JSON.stringify(dataToSend),
-        headers: {
-            "Content-Type": "application/json"
-        }
-    })
-
+function startExperiment(){
+  generateTrials();
+  document.getElementById("calibration").classList.add("hidden");
+  document.getElementById("experiment").classList.remove("hidden");
 }
-
 </script>
-
 </body>
 </html>
